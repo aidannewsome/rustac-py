@@ -21,7 +21,7 @@ use pyo3::prelude::*;
 
 type Result<T> = std::result::Result<T, Error>;
 
-#[pymodule]
+#[pymodule(gil_used = false)]
 fn rustac(py: Python<'_>, m: &Bound<'_, PyModule>) -> PyResult<()> {
     pyo3_log::init();
 
