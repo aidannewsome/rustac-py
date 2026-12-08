@@ -72,6 +72,49 @@ jobs:
         # not worth it to install cairo on macos
         if: runner.os == 'ubuntu-latest'
         run: uv run mkdocs build --strict
+  test-free-threaded:
+    name: Test (free-threaded 3.14t)
+    runs-on: ${{ matrix.os.runner }}
+    env:
+      DUCKDB_LIB_DIR: ${{ github.workspace }}/opt/duckdb
+      LD_LIBRARY_PATH: ${{ github.workspace }}/opt/duckdb
+      DYLD_LIBRARY_PATH: ${{ github.workspace }}/opt/duckdb
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          - runner: ubuntu-latest
+            duckdb-slug: linux-amd64
+          - runner: macos-latest
+            duckdb-slug: osx-universal
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+        with:
+          submodules: true
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - uses: Swatinem/rust-cache@eedcf2fb1c22f010a0eb66b92f378c110977f266 # v2
+        with:
+          key: python-3.14t
+      - name: Install libduckdb
+        run: |
+          curl -L -o libduckdb-${{ matrix.os.duckdb-slug }}.zip https://github.com/duckdb/duckdb/releases/download/v${{ env.duckdb-version }}/libduckdb-${{ matrix.os.duckdb-slug }}.zip
+          mkdir -p ${{ github.workspace }}/opt/duckdb
+          unzip libduckdb-${{ matrix.os.duckdb-slug }}.zip -d ${{ github.workspace }}/opt/duckdb
+      - name: Install GDAL
+        if: runner.os == 'macOS'
+        run: brew install gdal
+      - name: Create environment
+        run: uv venv --python 3.14t
+      - name: Build
+        # uv sync can't resolve the dev group on 3.14t yet: stac-geoparquet needs orjson and deltalake, which
+        # have no free-threaded builds, so the wheel and the test dependencies are installed directly
+        run: uvx maturin build --release --out dist -i .venv/bin/python
+      - name: Install
+        run: uv pip install dist/*.whl arro3-core pytest pytest-asyncio pytest-httpserver "pystac[validation]" pyarrow geopandas pandas obstore
+      - name: Test
+        run: .venv/bin/python -m pytest
+      - name: Check the GIL stays off
+        run: .venv/bin/python -X gil=0 -W error -c "import sys, rustac; assert not sys._is_gil_enabled()"
   build-windows:
     name: Build (Windows)
     runs-on: windows-latest
