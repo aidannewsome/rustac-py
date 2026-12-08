@@ -110,10 +110,9 @@ jobs:
         # have no free-threaded builds, so the wheel and the test dependencies are installed directly
         run: uvx maturin build --release --out dist -i .venv/bin/python
       - name: Install
-        run: uv pip install dist/*.whl pytest pytest-asyncio pytest-httpserver "pystac[validation]" pyarrow geopandas pandas obstore
+        run: uv pip install dist/*.whl arro3-core pytest pytest-asyncio pytest-httpserver "pystac[validation]" pyarrow geopandas pandas obstore
       - name: Test
-        # the tests that load stac-geoparquet wait for orjson and deltalake
-        run: .venv/bin/python -m pytest --ignore tests/test_search.py --ignore tests/test_write.py --ignore tests/test_read.py
+        run: .venv/bin/python -m pytest
       - name: Check the GIL stays off
         run: .venv/bin/python -X gil=0 -W error -c "import sys, rustac; assert not sys._is_gil_enabled()"
   build-windows:

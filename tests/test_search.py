@@ -5,7 +5,6 @@ from typing import Any
 import pyarrow.parquet
 import pytest
 import rustac
-import stac_geoparquet.arrow
 from pytest_httpserver import HTTPServer
 from rustac import RustacError
 from rustac.store import MemoryStore
@@ -49,7 +48,8 @@ async def test_search_to_geoparquet(tmp_path: Path) -> None:
     )
     assert count == 1
     table = pyarrow.parquet.read_table(tmp_path / "out.parquet")
-    items = list(stac_geoparquet.arrow.stac_table_to_items(table))
+    arrow = pytest.importorskip("stac_geoparquet.arrow")  # needs orjson, not yet free-threaded
+    items = list(arrow.stac_table_to_items(table))
     assert len(items) == 1
 
 
